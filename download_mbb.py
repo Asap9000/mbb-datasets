@@ -7,10 +7,7 @@ Run this script in Python to download all datasets.
 import requests
 from pathlib import Path
 import os
-
-# Configuration
-SEASONS = [2025, 2026, 2027]
-OUTPUT_DIR = "mbb_data"
+import tempfile
 
 # Base URL for all datasets
 BASE_URL = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download"
@@ -18,7 +15,7 @@ BASE_URL = "https://github.com/sportsdataverse/sportsdataverse-data/releases/dow
 # Dataset configurations: (release_tag, file_pattern)
 DATASETS = {
     'pbp': ('espn_mens_college_basketball_pbp', 'play_by_play_{season}.parquet'),
-    'schedule': ('espn_mens_college_basketball_schedules', 'schedules_{season}.parquet'),
+    'schedule': ('espn_mens_college_basketball_schedules', 'mbb_schedule_{season}.parquet'),
     'ratings': ('mbb_ratings', 'ratings_{season}.parquet'),
     'shots': ('espn_mens_college_basketball_shots', 'shots_{season}.parquet'),
     'standings': ('espn_mens_college_basketball_standings', 'standings_{season}.parquet'),
@@ -27,10 +24,26 @@ DATASETS = {
     'game_rosters': ('espn_mens_college_basketball_game_rosters', 'game_rosters_{season}.parquet'),
 }
 
+SEASONS = [2025, 2026, 2027]
+
+# Global OUTPUT_DIR - declare at module level
+OUTPUT_DIR = os.path.expanduser("~/mbb_data")
+
 def create_output_dir():
     """Create output directory if it doesn't exist."""
-    Path(OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
-    print(f"✓ Output directory: {Path(OUTPUT_DIR).resolve()}")
+    global OUTPUT_DIR
+    
+    try:
+        Path(OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
+        print(f"✓ Output directory: {Path(OUTPUT_DIR).resolve()}")
+        return True
+    except PermissionError:
+        print(f"✗ Permission denied for {OUTPUT_DIR}")
+        # Try temp directory instead
+        OUTPUT_DIR = os.path.join(tempfile.gettempdir(), "mbb_data")
+        Path(OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
+        print(f"✓ Using temp directory: {Path(OUTPUT_DIR).resolve()}")
+        return True
 
 def download_dataset(dataset_name, season):
     """Download a single dataset for a specific season using requests."""
@@ -64,7 +77,7 @@ def download_dataset(dataset_name, season):
         print(f"✓ ({file_size_mb:.1f} MB)")
         return True
     except requests.exceptions.HTTPError as e:
-        print(f"✗ HTTP Error {e.response.status_code}: {url}")
+        print(f"✗ HTTP Error {e.response.status_code}")
         return False
     except Exception as e:
         print(f"✗ Error: {str(e)}")
@@ -80,7 +93,9 @@ def main():
     print(f"Output: {OUTPUT_DIR}/\n")
     
     # Create output directory
-    create_output_dir()
+    if not create_output_dir():
+        print("✗ Failed to create output directory")
+        return
     
     # Download each dataset for each season
     total_downloads = 0
