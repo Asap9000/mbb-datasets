@@ -4,9 +4,9 @@ Download Men's College Basketball (MBB) datasets for 2025, 2026, 2027.
 Run this script in Python to download all datasets.
 """
 
-import pandas as pd
-import os
+import requests
 from pathlib import Path
+import os
 
 # Configuration
 SEASONS = [2025, 2026, 2027]
@@ -33,7 +33,7 @@ def create_output_dir():
     print(f"✓ Output directory: {Path(OUTPUT_DIR).resolve()}")
 
 def download_dataset(dataset_name, season):
-    """Download a single dataset for a specific season."""
+    """Download a single dataset for a specific season using requests."""
     release_tag, file_pattern = DATASETS[dataset_name]
     filename = file_pattern.format(season=season)
     url = f"{BASE_URL}/{release_tag}/{filename}"
@@ -50,11 +50,22 @@ def download_dataset(dataset_name, season):
         return False
     
     try:
-        print(f"  ⬇ {dataset_name} {season}: Downloading...", end=" ")
-        df = pd.read_parquet(url)
-        df.to_parquet(file_path, compression='snappy')
-        print(f"✓ ({len(df):,} rows)")
+        print(f"  ⬇ {dataset_name} {season}: Downloading...", end=" ", flush=True)
+        
+        # Use requests with timeout and allow_redirects
+        response = requests.get(url, timeout=30, allow_redirects=True)
+        response.raise_for_status()
+        
+        # Write file
+        file_size_mb = len(response.content) / (1024 * 1024)
+        with open(file_path, 'wb') as f:
+            f.write(response.content)
+        
+        print(f"✓ ({file_size_mb:.1f} MB)")
         return True
+    except requests.exceptions.HTTPError as e:
+        print(f"✗ HTTP Error {e.response.status_code}: {url}")
+        return False
     except Exception as e:
         print(f"✗ Error: {str(e)}")
         return False
